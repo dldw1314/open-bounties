@@ -1,0 +1,93 @@
+{
+  "network": "studionet",
+  "deploy": {
+    "hash": "0xf97aac16388d65aea933e241ece4879686a806aad141b2400bb3d1331a3209e8",
+    "lifecycle": {
+      "state": "decided",
+      "outcome": "accepted"
+    },
+    "execution": "FINISHED_WITH_RETURN"
+  },
+  "contractAddress": "0x2eaf334Bf8662D5A64549d03fFf9FAAADd54Ba43",
+  "publishReviewed": {
+    "hash": "0x8d87ec759f90e69a37002fc8df6e95a070b570adae4f1f9f02ffb8f55a729b65",
+    "lifecycle": {
+      "state": "decided",
+      "outcome": "accepted"
+    },
+    "execution": "FINISHED_WITH_RETURN"
+  },
+  "publishOpen": {
+    "hash": "0x6405abef67d89e16df994022d3875d22a04ca68bf1b27777356b92ca2b2b7fa7",
+    "lifecycle": {
+      "state": "decided",
+      "outcome": "accepted"
+    },
+    "execution": "FINISHED_WITH_RETURN"
+  },
+  "attemptIds": {
+    "wrongCi": "b8d51a11245f4895826cec558ee351a2",
+    "validCi": "b636c2b8d4b348609536bead0edcd646",
+    "duplicate": "118e8dd9784a4b8fb18bfa47a04d087b"
+  },
+  "wrongCi": {
+    "hash": "0xfe9ca6081a1f14da081534fc3f49519aa2de3041b0ee207d14281ecfe53e06cc",
+    "lifecycle": {
+      "state": "decided",
+      "outcome": "accepted"
+    },
+    "execution": "FINISHED_WITH_RETURN",
+    "result": {
+      "accepted": false,
+      "author_id": 75954805,
+      "check_run_id": 148326848282,
+      "checks": {
+        "ci_passed": false,
+        "issue_reference": true,
+        "merged_in_time": true,
+        "target": true
+      },
+      "merge_sha": "0bb7866dcbc03aafa0258253ef04277a7be8940b",
+      "merged_at": "2026-12-09T13:13:11Z",
+      "pr_number": 352740,
+      "task_id": 1
+    }
+  },
+  "validCi": {
+    "hash": "0x1331c96b29aef44a0ce02295d5fc66fbc515618c9a5136fd5b9124d8827a2899",
+    "lifecycle": {
+      "state": "decided",
+      "outcome": "accepted"
+    },
+    "execution": "FINISHED_WITH_RETURN",
+    "result": {
+      "accepted": true,
+      "author_id": 75954805,
+      "check_run_id": 148327904538,
+      "checks": {
+        "ci_passed": true,
+        "issue_reference": true,
+        "merged_in_time": true,
+        "target": true
+      },
+      "merge_sha": "0bb7866dcbc03aafa0258253ef04277a7be8940b",
+      "merged_at": "2026-12-09T13:13:11Z",
+      "pr_number": 352740,
+      "task_id": 1
+    }
+  },
+  "duplicate": {
+    "hash": "0x85932756013e7550e97e151ffb3c24ac877ad621959f3c2b5f23bcb28ea8d435",
+    "lifecycle": {
+      "state": "decided",
+      "outcome": "accepted"
+    },
+    "execution": "FINISHED_WITH_ERROR"
+  },
+  "browserTest": {
+    "taskId": 3,
+    "publishHash": "0xd623ba61f026aa38be9337583c318f8a5613cf09a104a66e202a310a3acc929c",
+    "verifyHash": "0xfca429d6b8aa02ebb363a7d9b664447e0fc3b26902ee5adc03ef6d321fe79b90",
+    "result": "Published in one browser tab, accepted in another, visible from both after refresh"
+  }
+}
