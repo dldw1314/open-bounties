@@ -1,5 +1,6 @@
 import { createAccount, createClient, isSuccessful } from 'genlayer-js';
 import { studionet } from 'genlayer-js/chains';
+import { assertStudioSigner, isStudioChain, switchToStudio, walletAddress } from './wallet.mjs';
 
 const $ = (id) => document.getElementById(id);
 const client = createClient({ chain: studionet });
@@ -12,6 +13,92 @@ let activeView = 'landing', filter = 'all', boardReady = false;
 const viewTitles = { landing: 'Home', login: 'Sign in', lobby: 'Bounty board', detail: 'Bounty details', publish: 'Post a bounty', submissions: 'My submissions', published: 'My bounties' };
 let signedIn = false;
 try { signedIn = sessionStorage.getItem('pr-bounty-demo-session') === 'test'; } catch { /* Session can remain in memory. */ }
+let wallet, removeWalletListeners;
+
+function renderWallet() {
+  $('wallet-actions').hidden = !signedIn;
+  $('disconnect-wallet').hidden = !wallet;
+  const button = $('connect-wallet');
+  const ready = wallet && isStudioChain(wallet.chainId);
+  button.textContent = ready ? `${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)}` : wallet ? 'Switch to StudioNet' : 'Connect wallet';
+  button.title = ready ? wallet.address : '';
+  button.setAttribute('aria-label', ready ? `Connected wallet ${wallet.address}` : button.textContent);
+  button.disabled = Boolean(ready);
+}
+
+function clearWallet() {
+  removeWalletListeners?.();
+  removeWalletListeners = undefined;
+  wallet = undefined;
+  $('wallet-status').hidden = true;
+  renderWallet();
+}
+
+function watchWallet(provider) {
+  if (typeof provider.on !== 'function') return;
+  const onAccounts = (accounts) => {
+    const address = walletAddress(accounts);
+    if (!address) return clearWallet();
+    if (wallet) {
+      wallet.address = address;
+      feedback('wallet-status', 'Wallet account changed. New transactions will use the selected account.');
+      renderWallet();
+    }
+  };
+  const onChain = (chainId) => {
+    if (!wallet) return;
+    wallet.chainId = chainId;
+    feedback('wallet-status', isStudioChain(chainId) ? 'Wallet connected to StudioNet.' : 'Switch back to StudioNet before submitting a transaction.');
+    renderWallet();
+  };
+  provider.on('accountsChanged', onAccounts);
+  provider.on('chainChanged', onChain);
+  provider.on('disconnect', clearWallet);
+  removeWalletListeners = () => {
+    provider.removeListener?.('accountsChanged', onAccounts);
+    provider.removeListener?.('chainChanged', onChain);
+    provider.removeListener?.('disconnect', clearWallet);
+  };
+}
+
+async function connectWallet() {
+  if (!signedIn) return;
+  const provider = wallet?.provider ?? window.ethereum;
+  if (typeof provider?.request !== 'function') {
+    feedback('wallet-status', 'No browser wallet detected. Open this site in a browser with an Ethereum wallet extension.', 'error');
+    return;
+  }
+  $('connect-wallet').disabled = true;
+  try {
+    const accounts = await provider.request({ method: wallet ? 'eth_accounts' : 'eth_requestAccounts' });
+    const address = walletAddress(accounts);
+    if (!address) throw new Error('No wallet account was selected.');
+    await switchToStudio(provider);
+    await assertStudioSigner(provider, address);
+    const chainId = await provider.request({ method: 'eth_chainId' });
+    if (!wallet) watchWallet(provider);
+    wallet = { provider, address, chainId };
+    feedback('wallet-status', 'Wallet connected to StudioNet. Your wallet will ask you to confirm each write.', 'success');
+  } catch (error) {
+    feedback('wallet-status', Number(error.code) === 4001 ? 'Wallet request declined. You can try again.' : explain(error), 'error');
+  } finally {
+    renderWallet();
+  }
+}
+
+function writeSession() {
+  if (!wallet) {
+    const account = createAccount();
+    return { address: account.address, client: createClient({ chain: studionet, account }) };
+  }
+  const { address, provider, chainId } = wallet;
+  if (!isStudioChain(chainId)) throw new Error('Switch your wallet to StudioNet first.');
+  return {
+    address,
+    client: createClient({ chain: studionet, account: address, provider }),
+    beforeSigning: () => assertStudioSigner(provider, address),
+  };
+}
 const historyKey = 'pr-acceptance-demo-activity-v1';
 const previousStatusLabels = {
   '等待链上确认': 'Awaiting on-chain confirmation',
@@ -24,6 +111,16 @@ try {
   const saved = JSON.parse(localStorage.getItem(historyKey) || '[]');
   activity = Array.isArray(saved) ? saved : [];
 } catch { activity = []; }
+const observedFinality = new Map();
+const finalityChecks = new Set();
+const finalityLabels = {
+  submitted: 'Submitted · awaiting a decision',
+  decided: 'Decision recorded · awaiting finality',
+  checking: 'Checking finality…',
+  finalized: 'Finalized',
+  canceled: 'Canceled',
+  unknown: 'Finality not yet confirmed',
+};
 
 function positive(value, label) {
   const text = String(value).trim();
@@ -47,17 +144,42 @@ function read(method, ...args) {
   return client.readContract({ address: config.address, functionName: method, args });
 }
 
-async function send(client, functionName, args, onHash) {
+async function send(session, functionName, args, onHash, feedbackId) {
+  const { client, beforeSigning } = session;
   const call = { address: config.address, functionName, args };
+  if (beforeSigning) await beforeSigning();
   const quote = await client.estimateTransactionFeesForWrite(call);
   const { distribution, feeValue, messageAllocations } = quote;
+  if (beforeSigning) {
+    await beforeSigning();
+    feedback(feedbackId, 'Confirm the StudioNet transaction in your wallet.');
+  }
   const hash = await client.writeContract({ ...call, fees: { distribution, feeValue, messageAllocations } });
   onHash(hash);
-  const receipt = await client.waitForTransactionReceipt({ hash, waitUntil: 'decided', interval: 3000, retries: 40 });
+  setFinality(hash, 'submitted');
+  let receipt;
+  try {
+    receipt = await client.waitForTransactionReceipt({
+      hash, waitUntil: 'decided', interval: 3000, retries: 40, fullTransaction: functionName === 'create_task',
+    });
+  } catch (error) {
+    void checkFinality(hash);
+    throw error;
+  }
+  const terminal = terminalStatus(receipt);
+  setFinality(hash, terminal ?? 'decided');
+  if (!terminal) void checkFinality(hash, { background: true });
   if (!isSuccessful(receipt)) {
     const status = receipt.statusName ?? receipt.lifecycle?.state ?? 'unknown status';
     throw new Error(`Transaction failed (${status} / ${receipt.txExecutionResultName ?? 'unknown result'}).`);
   }
+  return receipt;
+}
+
+function createdBountyId(receipt) {
+  const leader = receipt.consensus_data?.leader_receipt?.[0];
+  const value = Number(leader?.result?.payload?.readable);
+  return Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 
 function createLink(label, href) {
@@ -71,11 +193,67 @@ function createLink(label, href) {
 
 function showTx(id, hash) {
   const panel = $(id);
+  panel.dataset.txHash = hash;
   const code = document.createElement('span');
   code.className = 'tx-hash';
   code.textContent = hash;
-  panel.replaceChildren(code, createLink('Open transaction explorer', explorer));
+  panel.replaceChildren(finalityIndicator(hash), code, createLink('Open transaction explorer', explorer));
   panel.hidden = false;
+}
+
+function terminalStatus(receipt) {
+  const state = String(receipt.lifecycle?.state ?? receipt.statusName ?? '').toLowerCase();
+  if (state === 'finalized') return 'finalized';
+  if (state === 'canceled' || state === 'cancelled') return 'canceled';
+  return undefined;
+}
+
+function finalityIndicator(hash) {
+  const state = observedFinality.get(hash) ?? activity.find((entry) => entry.hash === hash)?.finality ?? 'unknown';
+  const indicator = document.createElement('div');
+  indicator.className = 'tx-finality';
+  indicator.dataset.finalityFor = hash;
+  const label = document.createElement('span');
+  label.className = `finality-label ${state}`;
+  label.setAttribute('role', 'status');
+  label.textContent = finalityLabels[state];
+  indicator.append(label);
+  if (state !== 'finalized' && state !== 'canceled' && !finalityChecks.has(hash)) {
+    const button = document.createElement('button');
+    button.className = 'secondary';
+    button.type = 'button';
+    button.textContent = 'Check finality';
+    button.addEventListener('click', () => void checkFinality(hash));
+    indicator.append(button);
+  }
+  return indicator;
+}
+
+function setFinality(hash, state) {
+  observedFinality.set(hash, state);
+  // Store stable observations only. A reload can resume a pending check.
+  if (state !== 'checking' && activity.some((entry) => entry.hash === hash)) {
+    rememberActivity(hash, { finality: state });
+  }
+  for (const indicator of document.querySelectorAll('[data-finality-for]')) {
+    if (indicator.dataset.finalityFor === hash) indicator.replaceWith(finalityIndicator(hash));
+  }
+}
+
+async function checkFinality(hash, { background = false } = {}) {
+  if (finalityChecks.has(hash)) return;
+  finalityChecks.add(hash);
+  setFinality(hash, background ? 'decided' : 'checking');
+  try {
+    const receipt = await client.waitForTransactionReceipt({
+      hash, waitUntil: 'finalized', interval: 5000, retries: background ? 36 : 12,
+    });
+    finalityChecks.delete(hash);
+    setFinality(hash, terminalStatus(receipt) ?? 'unknown');
+  } catch {
+    finalityChecks.delete(hash);
+    setFinality(hash, 'unknown');
+  }
 }
 
 function feedback(id, message, tone = '') {
@@ -147,7 +325,7 @@ function historyRows(entries) {
     const hash = document.createElement('code');
     hash.className = 'tx-hash';
     hash.textContent = entry.hash;
-    row.append(title, status, hash, createLink('Open transaction explorer', explorer));
+    row.append(title, status, finalityIndicator(entry.hash), hash, createLink('Open transaction explorer', explorer));
     list.append(row);
   }
   return list;
@@ -163,6 +341,7 @@ function showView(view, navigate = false) {
   $('profile-avatar').textContent = signedIn ? 'T' : 'D';
   $('profile-name').textContent = signedIn ? 'test' : 'Guest';
   $('profile-context').textContent = 'Local workspace';
+  renderWallet();
   for (const name of Object.keys(viewTitles)) $(name + '-view').hidden = name !== view;
   $('top-publish').hidden = view === 'lobby' || view === 'publish';
   $('breadcrumb').textContent = viewTitles[view];
@@ -293,6 +472,9 @@ function renderTask(task) {
   $('verify-form').hidden = Boolean(task.acceptance);
   $('sample-pr').hidden = Boolean(task.acceptance) || !isSampleTask(task);
   $('settlement').hidden = !task.acceptance;
+  const publication = activity.find((entry) => entry.view === 'published' && entry.taskId === task.id);
+  $('detail-publish-tx').hidden = !publication;
+  if (publication) showTx('detail-publish-tx', publication.hash);
   if (task.acceptance) {
     const result = task.acceptance;
     const message = document.createElement('p');
@@ -304,11 +486,12 @@ function renderTask(task) {
     links.className = 'verify-links';
     links.append(createLink(`PR #${result.pr_number}`, `https://github.com/${task.repository}/pull/${result.pr_number}`));
     links.append(createLink('Merge commit and checks', `https://github.com/${task.repository}/commit/${result.merge_sha}/checks`));
-    if (config.knownTx?.[task.id]) {
+    const verificationHash = config.knownTx?.[task.id];
+    if (verificationHash) {
       const hash = document.createElement('span');
       hash.className = 'tx-hash';
-      hash.textContent = config.knownTx[task.id];
-      links.append(hash, createLink('Open transaction explorer', explorer));
+      hash.textContent = verificationHash;
+      links.append(finalityIndicator(verificationHash), hash, createLink('Open transaction explorer', explorer));
     }
     $('settlement').replaceChildren(message, list, links);
   }
@@ -378,24 +561,19 @@ $('publish-form').addEventListener('submit', async (event) => {
     if (Number.isNaN(deadline.valueOf())) throw new Error('Enter a merge deadline.');
     const args = [repo, id, $('branch').value.trim(), deadline.toISOString().replace('.000Z', 'Z'),
       $('check-name').value.trim(), positive($('app-id').value, 'GitHub App ID'), positive($('points').value, 'points value')];
-    const account = createAccount();
-    const publisher = createClient({ chain: studionet, account });
+    const publisher = writeSession();
     feedback('publish-status', 'Checking the GitHub issue and estimating fees…');
-    await send(publisher, 'create_task', args, (hash) => {
+    const receipt = await send(publisher, 'create_task', args, (hash) => {
       submittedHash = hash;
       rememberActivity(hash, { view: 'published', title: `${repo} · Issue #${id}`, status: 'Awaiting on-chain confirmation' });
       showTx('publish-tx', hash);
       feedback('publish-status', 'Submitted. Waiting for on-chain confirmation…');
-    });
+    }, 'publish-status');
     await loadBoard();
-    let created = tasks.find((task) => task.publisher.toLowerCase() === account.address.toLowerCase());
-    for (let offset = pageSize; !created && offset < total; offset += pageSize) {
-      const page = await read('list_tasks', offset, pageSize);
-      created = page.tasks.find((task) => task.publisher.toLowerCase() === account.address.toLowerCase());
-    }
-    feedback('publish-status', created ? `Bounty #${created.id} is live. You can share its page.` : 'Bounty posted. Refresh the board to find it.', 'success');
-    rememberActivity(submittedHash, { taskId: created?.id, status: 'Posted' });
-    if (created && activeView === 'publish') await openTask(created.id, true);
+    const taskId = createdBountyId(receipt);
+    feedback('publish-status', taskId ? `Bounty #${taskId} is live. You can share its page.` : 'Bounty posted. Refresh the board to find it.', 'success');
+    rememberActivity(submittedHash, { taskId, status: 'Posted' });
+    if (taskId && activeView === 'publish') await openTask(taskId, true);
   } catch (error) {
     if (submittedHash) rememberActivity(submittedHash, { status: explain(error) });
     feedback('publish-status', explain(error), 'error');
@@ -421,14 +599,14 @@ $('verify-form').addEventListener('submit', async (event) => {
     feedback('verify-status', 'Finding the CI check and estimating fees…');
     const checkId = await findCheck(task, id);
     const attempt = crypto.randomUUID().replaceAll('-', '');
-    const reviewer = createClient({ chain: studionet, account: createAccount() });
+    const reviewer = writeSession();
     await send(reviewer, 'verify_pr', [task.id, id, checkId, attempt], (hash) => {
       submittedHash = hash;
       rememberActivity(hash, { view: 'submissions', title: `PR #${id} · ${task.repository}`, taskId: task.id, status: 'Awaiting on-chain confirmation' });
       if (!stillSelected()) return;
       showTx('verify-tx', hash);
       feedback('verify-status', 'Submitted. GenLayer is verifying the evidence…');
-    });
+    }, 'verify-status');
     const result = await read('get_attempt', attempt);
     if (result.task_id !== task.id) throw new Error('The transaction was confirmed. Refresh the bounty to check the result.');
     rememberActivity(submittedHash, { status: result.accepted ? 'Verified' : 'Verification failed' });
@@ -480,6 +658,8 @@ $('demo-login-form').addEventListener('submit', async (event) => {
   await ensureBoard();
 });
 $('login-submit').disabled = false;
+$('connect-wallet').addEventListener('click', () => void connectWallet());
+$('disconnect-wallet').addEventListener('click', clearWallet);
 $('sample-pr').addEventListener('click', () => {
   $('pr-url').value = `https://github.com/${sample.repository}/pull/${sample.pr}`;
   $('ci-id').value = '';

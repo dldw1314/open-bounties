@@ -89,5 +89,32 @@
     "publishHash": "0xd623ba61f026aa38be9337583c318f8a5613cf09a104a66e202a310a3acc929c",
     "verifyHash": "0xfca429d6b8aa02ebb363a7d9b664447e0fc3b26902ee5adc03ef6d321fe79b90",
     "result": "Published in one browser tab, accepted in another, visible from both after refresh"
+  },
+  "finalityChecks": {
+    "posting": {
+      "hash": "0x6405abef67d89e16df994022d3875d22a04ca68bf1b27777356b92ca2b2b7fa7",
+      "state": "finalized",
+      "execution": "FINISHED_WITH_RETURN"
+    },
+    "wrongCi": {
+      "hash": "0xfe9ca6081a1f14da081534fc3f49519aa2de3041b0ee207d14281ecfe53e06cc",
+      "state": "finalized",
+      "execution": "FINISHED_WITH_RETURN"
+    },
+    "verification": {
+      "hash": "0x1331c96b29aef44a0ce02295d5fc66fbc515618c9a5136fd5b9124d8827a2899",
+      "state": "finalized",
+      "execution": "FINISHED_WITH_RETURN"
+    },
+    "duplicate": {
+      "hash": "0x85932756013e7550e97e151ffb3c24ac877ad621959f3c2b5f23bcb28ea8d435",
+      "state": "finalized",
+      "execution": "FINISHED_WITH_ERROR"
+    },
+    "browserVerification": {
+      "hash": "0xfca429d6b8aa02ebb363a7d9b664447e0fc3b26902ee5adc03ef6d321fe79b90",
+      "state": "finalized",
+      "execution": "FINISHED_WITH_RETURN"
+    }
   }
 }

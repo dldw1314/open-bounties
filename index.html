@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Find and post GitHub issue bounties. Submit a merged pull request and earn test points after verification.">
-<title>Open Bounties · GenLayer</title><link rel="stylesheet" href="./style.css?v=en1">
+<title>Open Bounties · GenLayer</title><link rel="stylesheet" href="./style.css?v=wallet1">
 </head>
 <body>
 <div class="public-shell" id="public-shell">
@@ -59,10 +59,15 @@
       <span class="breadcrumb" id="breadcrumb">Bounty board</span>
       <div class="top-actions">
         <a href="?view=publish" data-view="publish" class="primary top-publish" id="top-publish" hidden><span aria-hidden="true">＋</span> Post a bounty</a>
+        <div class="wallet-actions" id="wallet-actions" hidden>
+          <button type="button" class="secondary" id="connect-wallet">Connect wallet</button>
+          <button type="button" class="secondary" id="disconnect-wallet" hidden>Disconnect</button>
+        </div>
         <div class="profile"><span class="avatar" aria-hidden="true" id="profile-avatar">D</span><div><strong id="profile-name">Guest</strong><small id="profile-context">Local workspace</small></div></div>
       </div>
     </header>
     <div class="content">
+      <p id="wallet-status" class="feedback wallet-feedback" role="status" hidden></p>
       <section id="lobby-view" aria-labelledby="lobby-title">
         <div class="lobby-intro">
           <div class="page-head">
@@ -99,6 +104,7 @@
             <dl class="rules" id="rules"></dl>
             <a id="issue-link" target="_blank" rel="noopener noreferrer">GitHub Issue</a>
             <details class="tech-rules"><summary>Technical details</summary><dl class="rules" id="tech-rules"></dl><p>Add <code>Fixes #number</code>, <code>Closes #number</code>, or <code>Resolves #number</code> on its own line in the PR description.</p></details>
+            <div id="detail-publish-tx" class="verify-links" hidden></div>
           </section>
           <section class="panel card" aria-labelledby="verify-title">
             <div class="card-head"><h2 id="verify-title">PR verification</h2><button id="sample-pr" type="button" class="secondary" hidden>Use example</button></div>
@@ -161,7 +167,7 @@
   } else {
     const script = document.createElement('script');
     script.type = 'module';
-    script.src = './app.js?v=en1';
+    script.src = './app.js?v=wallet1';
     document.head.append(script);
   }
 </script>
