@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Find and post GitHub issue bounties. Submit a merged pull request and earn test points after verification.">
+<title>Open Bounties · GenLayer</title><link rel="stylesheet" href="./style.css?v=en1">
+</head>
+<body>
+<div class="public-shell" id="public-shell">
+  <header class="public-header"><div class="public-wrap public-nav">
+    <a class="brand" href="./" data-view="landing"><span class="brand-mark" aria-hidden="true"><span class="branch-lines"></span></span><span>Open Bounties<small>GenLayer StudioNet</small></span></a>
+    <span class="network environment-label"><span aria-hidden="true"></span>Demo environment</span>
+  </div></header>
+  <div class="public-wrap file-preview" id="file-preview" hidden role="status">
+    <p>This file was opened directly. Use the local preview to sign in or open the bounty board.</p>
+    <p><a id="file-preview-url" href="http://127.0.0.1:8766/">Open local preview</a>. If it is unavailable, run <code>python -m http.server 8766 --bind 127.0.0.1 --directory site/dist</code> from the <code>pr-bounty</code> directory.</p>
+  </div>
+  <main id="landing-view" class="public-wrap landing">
+    <section class="landing-hero" aria-labelledby="landing-title">
+      <div>
+        <h1 id="landing-title">Open Bounties</h1>
+        <p>Find an open-source issue on GitHub, submit your merged pull request, and earn test points after GenLayer verifies it.</p>
+        <div class="landing-actions"><a class="primary" href="?view=lobby">Browse bounties</a><a class="secondary" href="?view=login">Sign in</a></div>
+      </div>
+      <ol class="landing-flow" aria-label="How it works">
+        <li><span aria-hidden="true">01</span><div><strong>Find a bounty</strong><p>Choose a GitHub issue from the bounty board.</p></div></li>
+        <li><span aria-hidden="true">02</span><div><strong>Submit a PR</strong><p>After your PR is merged, paste its link on the bounty page.</p></div></li>
+        <li><span aria-hidden="true">03</span><div><strong>Earn points</strong><p>Earn test points when on-chain verification passes.</p></div></li>
+      </ol>
+    </section>
+  </main>
+  <main id="login-view" class="public-wrap login-page" hidden>
+    <section class="panel login-card" aria-labelledby="login-title">
+      <h1 id="login-title">Sign in</h1><p>Use the public test account below to sign in.</p>
+      <div class="demo-credentials">Username <code>test</code><span>Password <code>test</code></span></div>
+      <form id="demo-login-form">
+        <label for="demo-user">Username</label><input id="demo-user" required autocapitalize="none" spellcheck="false" autocomplete="off">
+        <label for="demo-password">Password</label><input id="demo-password" type="password" required autocomplete="off">
+        <button id="login-submit" type="submit" class="primary submit" disabled>Sign in</button>
+        <p id="login-status" class="feedback" role="alert" hidden></p>
+      </form>
+      <a class="login-skip" href="?view=lobby">Continue as a guest</a>
+    </section>
+  </main>
+  <footer class="public-wrap">StudioNet test network · Test points have no cash value</footer>
+</div>
+<div class="workspace" id="workspace" hidden>
+  <aside class="sidebar" aria-label="Workspace sidebar">
+    <a class="brand" href="./" data-view="landing"><span class="brand-mark" aria-hidden="true"><span class="branch-lines"></span></span><span>Open Bounties<small>GenLayer workspace</small></span></a>
+    <nav class="navigation" aria-label="Workspace navigation">
+      <a href="?view=lobby" data-view="lobby" aria-current="page"><span aria-hidden="true">▤</span>Bounty board</a>
+      <a href="?view=submissions" data-view="submissions"><span aria-hidden="true">↗</span>My submissions</a>
+      <a href="?view=published" data-view="published"><span aria-hidden="true">◇</span>My bounties</a>
+    </nav>
+    <div class="sidebar-foot"><a class="network" href="https://studio.genlayer.com/" target="_blank" rel="noopener noreferrer"><span></span> StudioNet test network</a></div>
+  </aside>
+  <main class="main" id="main">
+    <header class="topbar">
+      <span class="breadcrumb" id="breadcrumb">Bounty board</span>
+      <div class="top-actions">
+        <a href="?view=publish" data-view="publish" class="primary top-publish" id="top-publish" hidden><span aria-hidden="true">＋</span> Post a bounty</a>
+        <div class="profile"><span class="avatar" aria-hidden="true" id="profile-avatar">D</span><div><strong id="profile-name">Guest</strong><small id="profile-context">Local workspace</small></div></div>
+      </div>
+    </header>
+    <div class="content">
+      <section id="lobby-view" aria-labelledby="lobby-title">
+        <div class="lobby-intro">
+          <div class="page-head">
+            <h1 id="lobby-title">Open Bounties</h1>
+            <p>Pick a bounty, then submit your work on GitHub. After your PR is merged, paste its link on the bounty page for verification.</p>
+            <div class="lobby-actions"><a href="#task-list" class="primary" id="find-task">Find a bounty</a><a href="?view=publish" data-view="publish" class="secondary">Post a bounty</a></div>
+          </div>
+        </div>
+        <div class="page-head lobby-heading" id="task-list" tabindex="-1"><h2 id="list-title">Bounty board</h2></div>
+        <section class="panel task-panel" aria-label="On-chain bounties">
+          <div class="list-tools">
+            <div class="filters" aria-label="Bounty status">
+              <button type="button" data-filter="all" aria-pressed="true">All</button>
+              <button type="button" data-filter="open" aria-pressed="false">Open</button>
+              <button type="button" data-filter="accepted" aria-pressed="false">Verified</button>
+            </div>
+            <div class="list-actions"><input id="search" type="search" aria-label="Search bounties" placeholder="Search title, repo, or ID"><button type="button" id="refresh" class="secondary">Refresh</button></div>
+          </div>
+          <p class="list-status" id="list-status" role="status">Loading on-chain bounties…</p>
+          <ul class="tasks" id="tasks"></ul>
+          <div class="list-footer" id="list-footer" hidden><button type="button" class="secondary" id="more">Load more</button></div>
+        </section>
+        <details id="demo-history" class="panel demo-history" hidden>
+          <summary>Past examples <span id="demo-history-count"></span></summary>
+          <ul class="tasks" id="demo-tasks"></ul>
+        </details>
+      </section>
+      <section id="detail-view" aria-labelledby="detail-title" hidden>
+        <a href="?view=lobby" data-view="lobby" class="back-link">Bounty board</a>
+        <div class="page-head detail-head"><div><h1 id="detail-title">Bounty details</h1><p id="detail-status" role="status">Loading on-chain bounties…</p></div><span class="chip" id="detail-badge" hidden></span></div>
+        <div id="detail-data" class="detail-grid" hidden>
+          <section class="panel card" aria-labelledby="rules-title">
+            <h2 id="rules-title">Acceptance rules</h2>
+            <dl class="rules" id="rules"></dl>
+            <a id="issue-link" target="_blank" rel="noopener noreferrer">GitHub Issue</a>
+            <details class="tech-rules"><summary>Technical details</summary><dl class="rules" id="tech-rules"></dl><p>Add <code>Fixes #number</code>, <code>Closes #number</code>, or <code>Resolves #number</code> on its own line in the PR description.</p></details>
+          </section>
+          <section class="panel card" aria-labelledby="verify-title">
+            <div class="card-head"><h2 id="verify-title">PR verification</h2><button id="sample-pr" type="button" class="secondary" hidden>Use example</button></div>
+            <div id="settlement" hidden></div>
+            <form id="verify-form" hidden>
+              <label for="pr-url">GitHub PR URL</label><input id="pr-url" type="url" required placeholder="https://github.com/owner/repo/pull/…">
+              <details><summary>Enter a CI check ID manually</summary><label for="ci-id">CI check ID</label><input id="ci-id" inputmode="numeric" pattern="[0-9]+" placeholder="GitHub check run ID"></details>
+              <button id="verify" type="submit" class="primary submit">Submit for verification</button>
+            </form>
+            <p id="verify-status" class="feedback" role="status" hidden></p>
+            <ul id="verify-checks" class="checks" hidden></ul>
+            <div id="verify-tx" class="verify-links" hidden></div>
+          </section>
+        </div>
+      </section>
+      <section id="publish-view" aria-labelledby="publish-title" hidden>
+        <a href="?view=lobby" data-view="lobby" class="back-link">Bounty board</a>
+        <div class="page-head"><h1 id="publish-title">Post a bounty</h1><p>Set the test-point reward and acceptance rules for a public GitHub issue. Once posted, contributors can submit a PR.</p></div>
+        <div class="panel card form-card">
+          <div class="card-head"><h2>Bounty rules</h2><button type="button" id="sample-task" class="secondary">Use example</button></div>
+          <form id="publish-form">
+            <label for="issue-url">Public GitHub issue URL</label><input id="issue-url" type="url" required placeholder="https://github.com/owner/repo/issues/…">
+            <div class="form-grid">
+              <div><label for="branch">Target branch</label><input id="branch" value="main" required maxlength="128"></div>
+              <div><label for="deadline">Merge deadline (local time)</label><input id="deadline" type="datetime-local" required></div>
+              <div><label for="check-name">CI check name</label><input id="check-name" required maxlength="128" placeholder="e.g. test"></div>
+              <div><label for="app-id">GitHub App ID</label><input id="app-id" inputmode="numeric" pattern="[0-9]+" required placeholder="Numeric ID of the app that reported the check"></div>
+              <div><label for="points">Test points</label><input id="points" type="number" required min="1" max="1000000" value="100"></div>
+            </div>
+            <details><summary>Where to find CI details</summary><p>Pick a merged PR in the same repository. Look up the merge commit in the GitHub Checks API and use the check run’s <code>name</code> and <code>app.id</code>.</p></details>
+            <button id="publish" type="submit" class="primary submit" disabled>Post bounty on StudioNet</button>
+            <p id="publish-status" class="feedback" role="status" hidden></p>
+            <div id="publish-tx" class="verify-links" hidden></div>
+          </form>
+        </div>
+      </section>
+      <section id="submissions-view" aria-labelledby="submissions-title" hidden>
+        <div class="page-head"><h1 id="submissions-title">My submissions</h1><p>See the pull requests submitted from this browser and their verification results.</p></div>
+        <section class="panel card history" aria-labelledby="submissions-local-title"><h2 id="submissions-local-title">This browser</h2><div id="submissions-history"></div></section>
+        <section class="panel card history history-examples" id="submissions-examples" aria-labelledby="submissions-demo-title" hidden><h2 id="submissions-demo-title">Examples</h2><p>Compare a successful verification and a CI mismatch on StudioNet.</p><div id="submissions-demo"></div></section>
+      </section>
+      <section id="published-view" aria-labelledby="published-title" hidden>
+        <div class="page-head"><h1 id="published-title">My bounties</h1><p>See bounties posted from this browser and their transactions.</p></div>
+        <section class="panel card history" aria-labelledby="published-local-title"><h2 id="published-local-title">This browser</h2><div id="published-history"></div></section>
+        <section class="panel card history history-examples" id="published-examples" aria-labelledby="published-demo-title" hidden><h2 id="published-demo-title">Examples</h2><p>Explore two example bounties posted on StudioNet.</p><div id="published-demo"></div></section>
+      </section>
+    </div>
+    <footer>GenLayer StudioNet · Test points have no cash value</footer>
+  </main>
+</div>
+<script>
+  if (location.protocol === 'file:') {
+    const preview = new URL('http://127.0.0.1:8766/');
+    preview.search = location.search;
+    document.getElementById('file-preview-url').href = preview.href;
+    document.getElementById('file-preview').hidden = false;
+    for (const link of document.querySelectorAll('a[href^="?"]')) {
+      link.href = new URL(link.getAttribute('href'), preview).href;
+    }
+  } else {
+    const script = document.createElement('script');
+    script.type = 'module';
+    script.src = './app.js?v=en1';
+    document.head.append(script);
+  }
+</script>
+</body>
+</html>

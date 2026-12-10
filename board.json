@@ -1,0 +1,44 @@
+{
+  "knownTx": {
+    "1": "0x1331c96b29aef44a0ce02295d5fc66fbc515618c9a5136fd5b9124d8827a2899",
+    "3": "0xfca429d6b8aa02ebb363a7d9b664447e0fc3b26902ee5adc03ef6d321fe79b90",
+    "4": "0xf0f4570a1744218a2d6b1ddbe7418267ffdc4266c6b174fa68b2ea0c3885cc3b"
+  },
+  "address": "0x2eaf334Bf8662D5A64549d03fFf9FAAADd54Ba43",
+  "demoTasks": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "historyExamples": {
+    "submissions": [
+      {
+        "title": "PR #352740 · Bounty #1",
+        "status": "Verified · 100 test points",
+        "taskId": 1,
+        "hash": "0x1331c96b29aef44a0ce02295d5fc66fbc515618c9a5136fd5b9124d8827a2899"
+      },
+      {
+        "title": "PR #352740 · Bounty #1",
+        "status": "Verification failed · CI did not match the bounty rules",
+        "taskId": 1,
+        "hash": "0xfe9ca6081a1f14da081534fc3f49519aa2de3041b0ee207d14281ecfe53e06cc"
+      }
+    ],
+    "published": [
+      {
+        "title": "Bounty #2 · microsoft/vscode",
+        "status": "Posting transaction confirmed",
+        "taskId": 2,
+        "hash": "0x6405abef67d89e16df994022d3875d22a04ca68bf1b27777356b92ca2b2b7fa7"
+      },
+      {
+        "title": "Bounty #3 · microsoft/vscode",
+        "status": "Posting transaction confirmed",
+        "taskId": 3,
+        "hash": "0xd623ba61f026aa38be9337583c318f8a5613cf09a104a66e202a310a3acc929c"
+      }
+    ]
+  }
+}
